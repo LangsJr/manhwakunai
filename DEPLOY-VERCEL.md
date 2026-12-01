@@ -53,10 +53,12 @@ Misalnya `kunai.manhdes.biz.id`:
 
 ## 4. Refresh katalog harian
 
-Sudah otomatis lewat GitHub Actions (`.github/workflows/refresh-catalog.yml`):
+Refresh otomatis lewat GitHub Actions (`.github/workflows/refresh-catalog.yml`):
 - Setiap hari jam 03:00 WIB, Action menjalankan `npm run fetch`, commit `data/catalog.json` kalau berubah, dan push.
 - Setiap push memicu redeploy otomatis di Vercel.
 - Mau refresh manual: di GitHub buka **Actions → Refresh katalog ManhwaKunai → Run workflow**.
+
+> **Catatan 2026-12-02:** file workflow itu belum ikut ter-push ke GitHub karena token GitHub yang dipakai Kavi tidak punya scope `workflow` — GitHub menolak push file `.github/workflows/` dari token itu. File-nya ada di folder lokal ini. Tambahkan manual lewat web GitHub: di repo buka **Add file → Create new file**, path `.github/workflows/refresh-catalog.yml`, salin isi file lokal itu, lalu **Commit**. Setelah itu refresh harian jalan otomatis.
 
 ## Troubleshooting
 
