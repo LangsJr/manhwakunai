@@ -100,7 +100,12 @@ async function getChapterPages(chapterId) {
   if (hit) return hit;
   const json = await mdFetch(`${MD_API}/at-home/server/${encodeURIComponent(chapterId)}`);
   const ch = json.chapter || {};
-  const pages = (ch.data || []).map(f => `${json.baseUrl}/data/${ch.hash}/${f}`);
+  // Kualitas penuh dulu; kalau kosong, coba versi data-saver. Kalau
+  // keduanya kosong, chapter memang tidak punya gambar di MangaDex
+  // (bukan gambar gagal dimuat) — penanganannya ada di rute /baca.
+  const files = (ch.data && ch.data.length ? ch.data : ch.dataSaver || []);
+  const prefix = (ch.data && ch.data.length) ? 'data' : 'data-saver';
+  const pages = files.map(f => `${json.baseUrl}/${prefix}/${ch.hash}/${f}`);
   const out = { pages, chapterTitle: '', hash: ch.hash || '' };
   mdSet(key, out);
   return out;
@@ -377,7 +382,12 @@ app.get('/baca/:mangaId/:chapterId', async (req, res) => {
   ${prev ? `<a class="tombol tombol-gelap" href="/baca/${esc(t.id)}/${esc(prev.id)}">← Chapter ${esc(prev.chapter)}</a>` : '<span></span>'}
   ${next ? `<a class="tombol" href="/baca/${esc(t.id)}/${esc(next.id)}">Chapter ${esc(next.chapter)} →</a>` : `<a class="tombol" href="/judul/${esc(t.id)}">Kembali ke Detail</a>`}
 </div>
-<div class="reader">${pages.map((p, i) => `<img src="${esc(p)}" alt="Halaman ${i + 1}" loading="lazy" referrerpolicy="no-referrer">`).join('')}</div>
+${pages.length === 0 ? `<div class="kotak kotak-eksternal"><h2>📖 Chapter Ini Tidak Ada Gambar di MangaDex</h2>
+<p>MangaDex mengembalikan daftar gambar kosong untuk chapter ini — kemungkinan chapternya sudah dihapus atau tidak pernah diunggah di sana. Ini bukan salah koneksi kamu, dan bukan gambar yang gagal dimuat.</p>
+<p>Coba chapter lain dari judul ini, atau baca lewat situs lain:</p>
+<p><a class="tombol tombol-gelap" href="https://komiku.org/?s=${encodeURIComponent(t.title)}" target="_blank" rel="noopener">Baca juga di Komiku ↗</a>
+<a class="tombol tombol-gelap" href="https://komikindo.ch/?s=${encodeURIComponent(t.title)}" target="_blank" rel="noopener">Baca juga di Komikindo ↗</a></p></div>`
+: `<div class="reader">${pages.map((p, i) => `<img src="${esc(p)}" alt="Halaman ${i + 1}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`).join('')}</div>`}
 <div class="nav-chapter">
   ${prev ? `<a class="tombol tombol-gelap" href="/baca/${esc(t.id)}/${esc(prev.id)}">← Chapter ${esc(prev.chapter)}</a>` : '<span></span>'}
   ${next ? `<a class="tombol" href="/baca/${esc(t.id)}/${esc(next.id)}">Chapter ${esc(next.chapter)} →</a>` : `<a class="tombol" href="/judul/${esc(t.id)}">Kembali ke Detail</a>`}
