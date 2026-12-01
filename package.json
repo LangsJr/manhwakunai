@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.21.2"},"description":"ManhwaKunai — situs baca manhwa berbahasa Indonesia. Data dari MangaDex API (tanpa scraping). Versi Vercel (serverless).","engines":{"node":">=20"},"license":"MIT","name":"manhwakunai","scripts":{"dev":"node api/index.js","fetch":"node scripts/fetch-catalog.js","start":"node api/index.js"},"version":"1.0.0"}
