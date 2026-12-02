@@ -100,13 +100,17 @@ async function getChapterPages(chapterId) {
   if (hit) return hit;
   const json = await mdFetch(`${MD_API}/at-home/server/${encodeURIComponent(chapterId)}`);
   const ch = json.chapter || {};
-  // Kualitas penuh dulu; kalau kosong, coba versi data-saver. Kalau
+  // Kualitas penuh (/data/) dan hemat (/data-saver/) punya nama file BERBEDA
+  // (saver adalah .jpg terkompresi, ~8x lebih kecil) — jangan tukar path-nya.
+  // Reader memakai saver sebagai bawaan (cepat di koneksi lambat); kalau
   // keduanya kosong, chapter memang tidak punya gambar di MangaDex
   // (bukan gambar gagal dimuat) — penanganannya ada di rute /baca.
-  const files = (ch.data && ch.data.length ? ch.data : ch.dataSaver || []);
-  const prefix = (ch.data && ch.data.length) ? 'data' : 'data-saver';
-  const pages = files.map(f => `${json.baseUrl}/${prefix}/${ch.hash}/${f}`);
-  const out = { pages, chapterTitle: '', hash: ch.hash || '' };
+  const full = (ch.data && ch.data.length ? ch.data : ch.dataSaver || [])
+    .map(f => `${json.baseUrl}/data/${ch.hash}/${f}`);
+  const saver = (ch.dataSaver && ch.dataSaver.length ? ch.dataSaver : ch.data || [])
+    .map(f => `${json.baseUrl}/data-saver/${ch.hash}/${f}`);
+  const pages = full;
+  const out = { pages, saverPages: saver, chapterTitle: '', hash: ch.hash || '' };
   mdSet(key, out);
   return out;
 }
@@ -368,7 +372,8 @@ app.get('/baca/:mangaId/:chapterId', async (req, res) => {
   const next = idx > 0 ? chapters[idx - 1] : null;
   const prev = idx >= 0 && idx < chapters.length - 1 ? chapters[idx + 1] : null;
   let pages = [];
-  try { ({ pages } = await getChapterPages(req.params.chapterId)); }
+  let saverPages = [];
+  try { ({ pages, saverPages } = await getChapterPages(req.params.chapterId)); }
   catch (e) {
     return res.status(502).send(layout('Chapter Gagal Dimuat',
       `<h1>${esc(t.title)} — Chapter ${esc(cur ? cur.chapter : '?')}</h1>
@@ -378,6 +383,12 @@ app.get('/baca/:mangaId/:chapterId', async (req, res) => {
   const body = `<p><a href="/judul/${esc(t.id)}">← ${esc(t.title)}</a></p>
 <h1>${esc(t.title)} — Chapter ${esc(cur ? cur.chapter : '?')}${cur && cur.title ? ' — ' + esc(cur.title) : ''}</h1>
 <p class="sub">${cur ? `Bahasa: ${cur.language === 'id' ? 'Indonesia' : 'Inggris'}${cur.group ? ' · ' + esc(cur.group) : ''} · ` : ''}Gambar dimuat dari CDN MangaDex.</p>
+<p><button class="tombol tombol-gelap" id="btn-kualitas" type="button">📶 Mode Hemat aktif — tap untuk Kualitas Penuh</button>
+<span class="sub"> Mode Hemat memuat gambar terkompresi (~8x lebih kecil), jauh lebih cepat di koneksi lambat.</span></p>
+<script>
+function __mkImgErr(img){var s=img.getAttribute('data-saver');if(img.dataset.mode==='full'&&s&&img.src!==s&&!img.dataset.fellBack){img.dataset.fellBack='1';img.dataset.mode='saver';img.src=s;return;}img.style.display='none';}
+document.getElementById('btn-kualitas').addEventListener('click',function(){var b=this;var toFull=b.dataset.mode!=='full';document.querySelectorAll('.reader img').forEach(function(img){img.src=toFull?(img.getAttribute('data-full')||img.src):(img.getAttribute('data-saver')||img.src);img.dataset.mode=toFull?'full':'saver';img.style.display='';});b.dataset.mode=toFull?'full':'saver';b.textContent=toFull?'🖼️ Kualitas Penuh aktif — tap untuk Mode Hemat':'📶 Mode Hemat aktif — tap untuk Kualitas Penuh';});
+</script>
 <div class="nav-chapter">
   ${prev ? `<a class="tombol tombol-gelap" href="/baca/${esc(t.id)}/${esc(prev.id)}">← Chapter ${esc(prev.chapter)}</a>` : '<span></span>'}
   ${next ? `<a class="tombol" href="/baca/${esc(t.id)}/${esc(next.id)}">Chapter ${esc(next.chapter)} →</a>` : `<a class="tombol" href="/judul/${esc(t.id)}">Kembali ke Detail</a>`}
@@ -387,7 +398,7 @@ ${pages.length === 0 ? `<div class="kotak kotak-eksternal"><h2>📖 Chapter Ini 
 <p>Coba chapter lain dari judul ini, atau baca lewat situs lain:</p>
 <p><a class="tombol tombol-gelap" href="https://komiku.org/?s=${encodeURIComponent(t.title)}" target="_blank" rel="noopener">Baca juga di Komiku ↗</a>
 <a class="tombol tombol-gelap" href="https://komikindo.ch/?s=${encodeURIComponent(t.title)}" target="_blank" rel="noopener">Baca juga di Komikindo ↗</a></p></div>`
-: `<div class="reader">${pages.map((p, i) => `<img src="${esc(p)}" alt="Halaman ${i + 1}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none'">`).join('')}</div>`}
+: `<div class="reader">${pages.map((p, i) => { const s = saverPages[i] || p; return `<img src="${esc(s)}" data-full="${esc(p)}" data-saver="${esc(s)}" data-mode="saver" alt="Halaman ${i + 1}" loading="lazy" referrerpolicy="no-referrer" onerror="__mkImgErr(this)">`; }).join('')}</div>`}
 <div class="nav-chapter">
   ${prev ? `<a class="tombol tombol-gelap" href="/baca/${esc(t.id)}/${esc(prev.id)}">← Chapter ${esc(prev.chapter)}</a>` : '<span></span>'}
   ${next ? `<a class="tombol" href="/baca/${esc(t.id)}/${esc(next.id)}">Chapter ${esc(next.chapter)} →</a>` : `<a class="tombol" href="/judul/${esc(t.id)}">Kembali ke Detail</a>`}
